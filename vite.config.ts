@@ -4,7 +4,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ command, isPreview }) => ({
-  base: command === 'build' || isPreview ? '/daily-tracker-quest/' : '/',
+  // The same production files are served at Vercel's root and under a subpath elsewhere.
+  base: command === 'build' ? './' : isPreview ? '/daily-tracker-quest/' : '/',
   build: {
     rollupOptions: {
       output: {

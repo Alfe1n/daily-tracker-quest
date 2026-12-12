@@ -28,6 +28,14 @@ Quest edits apply when a date is first recorded. Duration entries represent dail
 
 Your save lives in the browser for the current site. Use **Settings → Save Data** to export it before clearing browser data, changing browsers, or moving between the development and hosted versions.
 
+## Vercel
+
+Import the repository from GitHub into a Hobby workspace. Deploy `main` from the repository root. The checked-in configuration runs `npm run build` and publishes `dist` as a static Vite site. The same build also works at the local launcher's subpath and on GitHub Pages.
+
+To move your existing save, open its original localhost URL in the browser profile you usually use. Go to **Settings → Save Data → Export JSON** and keep the file private. Open the Vercel URL in Edge, export any save it already contains, then choose **Import JSON** and confirm the restore. Check your character and a few old entries before putting the backup away. Importing into Vercel stores the records in that browser profile and leaves localhost data intact.
+
+To install the app in Edge, open the Vercel production URL and select **Install this site as an app** from **Settings and more → Apps**, or use the install icon in the address bar. Open it online once so the offline cache can finish.
+
 ## GitHub Pages
 
 The project base path is `/daily-tracker-quest/`. With publishing approval, choose **GitHub Actions** under the repository’s **Settings → Pages**, then manually run **Deploy to GitHub Pages** from `main`. The workflow tests and builds the app before uploading `dist`. Pushing to `main` does not trigger deployment.
