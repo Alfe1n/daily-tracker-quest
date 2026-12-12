@@ -179,22 +179,26 @@ export function Heatmap({ history = false }: { history?: boolean }) {
   const leading = (new Date(start).getUTCDay() + 6) % 7;
   const length = Math.ceil((leading + 90) / 7) * 7;
   const first = addDays(start, -leading);
-  return <Panel title="Quest Activity" icon={<CalendarDays size={18} />} detail={dateLabel(start, { month: 'short', day: 'numeric' }) + ' – ' + dateLabel(end)} actions={history &&
+  const startLabel = start.slice(0, 4) === end.slice(0, 4) ? dateLabel(start, { month: 'short', day: 'numeric' }) : dateLabel(start);
+  return <Panel title="Quest Activity" icon={<CalendarDays size={18} />} detail={'90 days · ' + startLabel + ' – ' + dateLabel(end)} actions={history &&
     <div className="row-actions"><button className="icon-button" aria-label="Earlier 90 days" onClick={() => setOffset(offset + 1)}><ChevronLeft size={17} /></button>
       <button className="icon-button" aria-label="Later 90 days" disabled={offset === 0} onClick={() => setOffset(offset - 1)}><ChevronRight size={17} /></button></div>}>
-    <div className="heatmap" style={{ gridTemplateColumns: 'repeat(' + length / 7 + ', minmax(0, 1fr))' }}>
+    <div className="heatmap" style={{ gridTemplateColumns: 'auto repeat(' + length / 7 + ', minmax(0, 1fr))' }}>
+      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(weekday => <span className="heat-weekday" key={weekday}>{weekday}</span>)}
       {Array.from({ length }, (_, index) => {
         const date = addDays(first, index);
         if (date < start || date > end) return <span className="heat-blank" key={date} />;
         const info = dayInfo(state, date);
         const type = info.rest ? 'rest' : !info.recorded ? 'unrecorded' : info.percent === 100 ? 'full' : info.percent ? 'partial' : 'zero';
         const status = type === 'rest' ? 'Rest day' : type === 'unrecorded' ? 'Unrecorded' : info.percent + '% complete';
-        const label = dateLabel(date) + ', ' + status;
+        const isToday = date === today;
+        const label = (isToday ? 'Today · ' : '') + dateLabel(date, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + status;
         return <button key={date} type="button" className={'heat-cell heat-' + type + (date === selected ? ' selected' : '')} title={label} aria-label={label}
+          aria-current={isToday ? 'date' : undefined}
           onClick={() => openDate(date)} />;
       })}
     </div>
-    <div className="heat-legend">{[['unrecorded', 'Unrecorded'], ['zero', '0%'], ['partial', 'Partial'], ['full', 'Complete'], ['rest', 'Rest']].map(([id, label]) =>
+    <div className="heat-legend">{(offset === 0 ? [['today', 'Today']] : []).concat([['unrecorded', 'Unrecorded'], ['zero', '0%'], ['partial', 'Partial'], ['full', 'Complete'], ['rest', 'Rest']]).map(([id, label]) =>
       <span key={id}><i className={'heat-cell heat-' + id} />{label}</span>)}</div>
   </Panel>;
 }

@@ -269,12 +269,14 @@ small { font-size: .78rem; }
 .legacy-hours { justify-content: flex-start; align-items: center; }
 .legacy-body .link { margin-top: 10px; }
 .heatmap { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, max-content); gap: clamp(2px, .3vw, 5px); }
+.heat-weekday { align-self: center; padding-right: 4px; color: var(--muted); font-size: .65rem; }
 .heat-cell { width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--inset); }
 .heat-cell:hover, .heat-cell.selected { border-color: var(--accent); }
 .heat-zero { background: var(--raised); border-style: dashed; }
 .heat-partial { background: color-mix(in srgb, var(--heat), var(--surface) 38%); }
 .heat-full { background: var(--heat); }
 .heat-rest { background: repeating-linear-gradient(45deg, var(--soft), var(--soft) 3px, var(--inset) 3px, var(--inset) 6px); }
+.heat-cell[aria-current=date], .heat-today { border: 2px solid var(--accent-hi); }
 .heat-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; color: var(--muted); font-size: .7rem; margin-top: 13px; }
 .heat-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .heat-legend i { width: 12px; }
