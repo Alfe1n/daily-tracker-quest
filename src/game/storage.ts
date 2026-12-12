@@ -23,13 +23,14 @@ export function parseBackup(text: string): State {
 
 type StorageReader = Pick<Storage, 'getItem'>;
 type StorageWriter = Pick<Storage, 'setItem'>;
+const unreadableSave = () => ({ state: initialState(), error: 'Saved data could not be read. Existing data is protected. Import a backup or confirm a reset to replace it.', blocked: true });
 
 export function loadState(storage: () => StorageReader) {
   try {
     const text = storage().getItem(storageKey);
     return { state: text === null ? initialState() : parseBackup(text), error: '', blocked: false };
   } catch {
-    return { state: initialState(), error: 'Saved data could not be read. Existing data is protected. Import a backup or confirm a reset to replace it.', blocked: true };
+    return unreadableSave();
   }
 }
 
@@ -40,4 +41,26 @@ export function saveState(storage: () => StorageWriter, state: State) {
   } catch {
     return 'Changes could not be saved to this browser. Keep this tab open and export a backup.';
   }
+}
+
+export function createSaveAccess(storage: () => StorageReader & StorageWriter) {
+  let text: string | null | undefined;
+  let cached: ReturnType<typeof loadState> | undefined;
+  return {
+    read() {
+      let next: string | null;
+      try { next = storage().getItem(storageKey); }
+      catch { return unreadableSave(); }
+      if (cached && text === next) return cached;
+      text = next;
+      return cached = loadState(() => ({ getItem: () => next }));
+    },
+    write(state: State) {
+      return saveState(() => ({ setItem(key, serialized) {
+        storage().setItem(key, serialized);
+        text = serialized;
+        cached = { state, error: '', blocked: false };
+      } }), state);
+    },
+  };
 }

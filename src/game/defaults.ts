@@ -49,7 +49,7 @@ export function initialState(): State {
   ];
   return {
     version: 2, player: { name: 'Alvin', avatar: 'sentinel' },
-    settings: { theme: 'wanderer', sound: false, volume: 0.35, animation: 'full', reducedMotion: false },
+    settings: { theme: 'wanderer', sound: false, volume: 0.35, animation: 'full', reducedMotion: false, performance: 'balanced', atmosphere: true },
     unlockedThemes: ['wanderer'], seasons: [{ ...firstSeason }], seasonId: firstSeason.id,
     quests: defaultQuests(), days: {}, mainId,
     projects: [{

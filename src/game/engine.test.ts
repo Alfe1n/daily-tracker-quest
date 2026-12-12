@@ -65,6 +65,19 @@ describe('daily quest ledger', () => {
     expect(character(state, today).exp).toBe(100);
   });
 
+  it('indexes session-only dates without adding quests, and excludes future sessions', () => {
+    const state = initialState();
+    const yesterday = addDays(today, -1), tomorrow = addDays(today, 1);
+    state.drawing.push(
+      { id: 'earlier', date: yesterday, minutes: 45, subject: 'Hand', category: 'Anatomy', notes: '' },
+      { id: 'future', date: tomorrow, minutes: 60, subject: 'Light', category: 'Sketching', notes: '' },
+    );
+    complete(state, 'drawing', today, 35);
+    ensureDay(state, today).rest = true;
+    expect(activityStats(state, today)).toMatchObject({ dates: [yesterday, today], totals: { drawing: 80 }, completed: 1, active: 1, longest: 1 });
+    expect(ledger(state, today)).toMatchObject([{ date: today, kind: 'daily' }]);
+  });
+
   it('keeps existing rewards on rest days and excludes future and rest days from consistency', () => {
     const state = initialState();
     const yesterday = addDays(today, -1), tomorrow = addDays(today, 1);

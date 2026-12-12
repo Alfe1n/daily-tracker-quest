@@ -3,7 +3,7 @@ import { CalendarClock, Check, Clock3, Flag, ListChecks, Pencil, Plus, Settings2
 import { ATTRIBUTE_NAMES, currentSeason, dateLabel, duration, ensureDay, projectMinutes, questGold, uid } from '../game/engine';
 import { activityIds, attributes, type Project, type Quest, type ScheduleItem } from '../game/schema';
 import { AttributeTag, Confirm, DateField, Empty, Field, Form, Meter, Modal, Notes, num, Numeric, PageHead, Panel, Reorder, Rewards, str, Text, useGame } from './common';
-import { DailyQuests, Heatmap } from './dashboard';
+import { CalendarHistory, DailyQuests } from './dashboard';
 
 export function QuestDefinitions() {
   const { state, change } = useGame();
@@ -47,7 +47,7 @@ export function QuestDefinitions() {
 type Milestone = Project['milestones'][number];
 type Editor = { kind: 'project'; project: Project } | { kind: 'milestone'; project: Project; milestone: Milestone } | { kind: 'work'; project: Project };
 function Projects() {
-  const { state, today, date, change } = useGame();
+  const { state, today, date, change, activity } = useGame();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [remove, setRemove] = useState<{ project: Project; milestone: Milestone } | null>(null);
   const close = () => setEditor(null);
@@ -64,7 +64,7 @@ function Projects() {
       <button className="button primary" onClick={() => create('side')}><Plus size={16} /> Side quest</button></div>
     {projects.map(project => {
       const done = project.milestones.filter(item => item.completed).length;
-      const work = projectMinutes(state, project, today);
+      const work = projectMinutes(state, project, today, activity.totals.portfolio);
       return <Panel key={project.id} title={project.name} icon={<Target size={18} />} detail={project.type === 'side' ? 'Side quest' : project.id === state.mainId ? 'Active main quest' : 'Main quest history'}
         actions={<button className="icon-button" aria-label={'Edit ' + project.name} onClick={() => setEditor({ kind: 'project', project })}><Pencil size={17} /></button>}>
         {project.description && <p>{project.description}</p>}
@@ -144,7 +144,7 @@ export function QuestLog({ section, linkedQuest }: { section: string; linkedQues
     <PageHead eyebrow="ADVENTURER’S LOG" title="Quest Log" description="Manage daily objectives, milestones, and side quests." actions={<DateField date={date} today={today} onChange={setDate} />} />
     <div className="tabs" aria-label="Quest log sections">{[['Daily quests', '#quests'], ['Main & side quests', '#quests/projects'], ['Quest definitions', '#quests/definitions']].map(([item, href]) =>
       <a className={tab === item ? 'active' : ''} aria-current={tab === item ? 'page' : undefined} href={href} key={item}>{item}</a>)}</div>
-    {tab === 'Daily quests' ? <div className="dashboard-grid"><DailyQuests linkedQuest={linkedQuest} /><Heatmap /></div> : tab === 'Main & side quests' ? <Projects /> : <QuestDefinitions />}
+    {tab === 'Daily quests' ? <div className="dashboard-grid"><DailyQuests linkedQuest={linkedQuest} /><CalendarHistory /></div> : tab === 'Main & side quests' ? <Projects /> : <QuestDefinitions />}
   </>;
 }
 

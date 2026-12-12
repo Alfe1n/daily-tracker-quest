@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, Check, Clock3, Feather, PenLine, Pencil, Plus, Trash2 } from 'lucide-react';
-import { activityStats, dateLabel, duration, ensureDay, saveQuestResult, uid } from '../game/engine';
+import { dateLabel, duration, ensureDay, saveQuestResult, uid } from '../game/engine';
 import { emptyJournal } from '../game/defaults';
 import { drawingCategories, moods, type Book, type Journal, type State } from '../game/schema';
 import { Confirm, DateField, Empty, Field, Form, Meter, Modal, Notes, num, Numeric, PageHead, Panel, str, Text, useGame } from './common';
@@ -41,11 +41,11 @@ function DailyJournal() {
 }
 
 export function JournalPage() {
-  const { state, date, today, setDate, change, notify } = useGame();
+  const { state, date, today, setDate, change, notify, activity } = useGame();
   const [tab, setTab] = useState<'Journal' | 'Reading' | 'Drawing'>('Journal');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [remove, setRemove] = useState<{ type: 'reading' | 'drawing'; id: string } | null>(null);
-  const totals = activityStats(state, today).totals;
+  const { totals } = activity;
   const close = () => setEditor(null);
   const pastReading = [...state.reading].sort((a, b) => b.date.localeCompare(a.date));
   const pastDrawing = [...state.drawing].sort((a, b) => b.date.localeCompare(a.date));

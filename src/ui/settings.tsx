@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Download, HardDrive, Palette, Shield, SlidersHorizontal, Upload, Volume2 } from 'lucide-react';
 import { addDays, currentSeason, dateLabel, equipTheme, newSeason, THEMES } from '../game/engine';
 import { initialState } from '../game/defaults';
@@ -8,16 +8,43 @@ import { Confirm, Field, Form, Modal, Notes, PageHead, Panel, str, Text, useGame
 import { AvatarPicker } from './collection';
 
 export function Settings() {
-  const { state, today, change, notify, replace } = useGame();
+  const { state, today, change, notify, replace, setVolume } = useGame();
   const [modal, setModal] = useState<'profile' | 'season' | 'new' | 'reset' | null>(null);
   const [backup, setBackup] = useState<State | null>(null);
   const [importError, setImportError] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
+  const pendingVolume = useRef<number | null>(null);
+  const volumeTimer = useRef<number | undefined>(undefined);
+  const volume = volumeDraft ?? state.settings.volume;
   const season = currentSeason(state);
   const close = () => setModal(null);
+  const commitVolume = useCallback(() => {
+    window.clearTimeout(volumeTimer.current);
+    const next = pendingVolume.current;
+    pendingVolume.current = null;
+    if (next !== null) setVolume(next);
+  }, [setVolume]);
+  const flushVolume = useCallback(() => { commitVolume(); setVolumeDraft(null); }, [commitVolume]);
+  useEffect(() => {
+    const onVisibility = () => { if (document.hidden) flushVolume(); };
+    window.addEventListener('pagehide', flushVolume);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushVolume);
+      document.removeEventListener('visibilitychange', onVisibility);
+      commitVolume();
+    };
+  }, [commitVolume, flushVolume]);
+  function queueVolume(next: number) {
+    pendingVolume.current = next;
+    setVolumeDraft(next);
+    window.clearTimeout(volumeTimer.current);
+    volumeTimer.current = window.setTimeout(flushVolume, 250);
+  }
   function exportBackup() {
     const link = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ ...state, settings: { ...state.settings, volume } }, null, 2)], { type: 'application/json' }));
     link.href = url;
     link.download = 'daily-tracker-quest-' + today + '.json';
     link.click();
@@ -52,9 +79,12 @@ export function Settings() {
       <div className="stack">
         <Panel title="Sound" icon={<Volume2 size={18} />}><div className="form">
           <label className="setting-toggle"><span>Play reward sounds</span><input type="checkbox" checked={state.settings.sound} onChange={event => change(draft => { draft.settings.sound = event.target.checked; })} /></label>
-          <Field label={'Volume · ' + Math.round(100 * state.settings.volume) + '%'}><input type="range" min={0} max={1} step={0.05} value={state.settings.volume} onChange={event => change(draft => { draft.settings.volume = Number(event.target.value); })} /></Field>
+          <Field label={'Volume · ' + Math.round(100 * volume) + '%'}><input type="range" min={0} max={1} step={0.05} value={volume} onChange={event => queueVolume(event.currentTarget.valueAsNumber)} onBlur={flushVolume} /></Field>
         </div></Panel>
-        <Panel title="Motion" icon={<Palette size={18} />}><div className="form">
+        <Panel title="Performance & Motion" icon={<Palette size={18} />}><div className="form">
+          <Field label="Performance mode"><select value={state.settings.performance} onChange={event => change(draft => { draft.settings.performance = event.target.value as State['settings']['performance']; })}>
+            <option value="eco">Eco</option><option value="balanced">Balanced</option><option value="immersive">Immersive</option></select></Field>
+          {state.settings.performance === 'immersive' && <label className="setting-toggle"><span>Atmospheric particles</span><input type="checkbox" checked={state.settings.atmosphere} onChange={event => change(draft => { draft.settings.atmosphere = event.target.checked; })} /></label>}
           <Field label="Animation intensity"><select value={state.settings.animation} onChange={event => change(draft => { draft.settings.animation = event.target.value as State['settings']['animation']; })}>
             <option value="full">Full</option><option value="subtle">Subtle</option><option value="off">Off</option></select></Field>
           <label className="setting-toggle"><span>Reduce motion</span><input type="checkbox" checked={state.settings.reducedMotion} onChange={event => change(draft => { draft.settings.reducedMotion = event.target.checked; })} /></label>
@@ -99,10 +129,10 @@ export function Settings() {
     }}><p>Your current season moves to season history. Your character progress, Gold, records, and unlocks carry forward.</p>
       <Field label="New season start"><input name="date" type="date" defaultValue={season.end >= today ? addDays(season.end, 1) : today} required max="9998-01-01" /></Field>
     </Form></Modal>}
-    {modal === 'reset' && <Confirm title="Reset all local data?" action="Reset everything" onClose={close} onConfirm={() => { replace(initialState()); close(); }}>
+    {modal === 'reset' && <Confirm title="Reset all local data?" action="Reset everything" onClose={close} onConfirm={() => { flushVolume(); replace(initialState()); close(); }}>
       This removes the player, journal, and all activity from this browser. Export a backup if you want to keep a copy.
     </Confirm>}
-    {backup && <Confirm title="Replace local data?" action="Restore backup" onClose={() => setBackup(null)} onConfirm={() => { if (replace(backup)) notify('Backup restored.'); setBackup(null); }}>
+    {backup && <Confirm title="Replace local data?" action="Restore backup" onClose={() => setBackup(null)} onConfirm={() => { flushVolume(); if (replace(backup)) notify('Backup restored.'); setBackup(null); }}>
       Restore the validated save for {backup.player.name}? This replaces the current records in this browser.
     </Confirm>}
   </>;

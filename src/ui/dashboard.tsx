@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownRight, ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Coins, Feather, Flame, Flag, Frown, Laugh, Meh, Moon, Plus, Shield, Smile, Swords, Target, Timer, Trophy, Zap, Annoyed } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { activityStats, addDays, attributeProgress, attributes, consistency, currentSeason, dateLabel, dayInfo, diffDays, duration, evaluateQuest, formatNumber, projectMinutes, questGold, saveQuestResult, seasonProgress, ensureDay } from '../game/engine';
+import { ArrowDownRight, ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Coins, Feather, Flame, Flag, Frown, Laugh, Meh, Moon, Plus, Shield, Smile, Swords, Target, Timer, Trophy, Annoyed } from 'lucide-react';
+import { addDays, attributeProgress, attributes, consistency, currentSeason, dateLabel, dayInfo, diffDays, duration, evaluateQuest, formatNumber, projectMinutes, questGold, saveQuestResult, seasonProgress, ensureDay } from '../game/engine';
 import { emptyJournal } from '../game/defaults';
 import { moods, type Quest } from '../game/schema';
 import { Avatar, Crest, Landscape } from './art';
@@ -15,7 +14,7 @@ export function Hero() {
   return <section className="hero" aria-label="Character and season progression">
     <Landscape />
     <div className="hero-ornaments" aria-hidden="true"><span /><span /><span /><span /></div>
-    {['master', 'ascendant', 'legend'].includes(activeTheme) && <div className="ambient-motes" aria-hidden="true"><i /><i /><i /><i /></div>}
+    {state.settings.performance === 'immersive' && state.settings.atmosphere && <div className="ambient-motes" aria-hidden="true"><i /><i /><i /><i /></div>}
     <div className="hero-identity">
       <div className="avatar-wrap"><Avatar avatar={state.player.avatar} theme={activeTheme} name={state.player.name + ' avatar'} /><span className="avatar-level">{player.level}</span></div>
       <div className="identity-detail">
@@ -46,12 +45,24 @@ function DurationEditor({ quest, onClose }: { quest: Quest; onClose: (earned?: b
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     if (started === null) return;
-    const id = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 250);
-    return () => window.clearInterval(id);
+    let timer: number;
+    function tick() {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const elapsedMs = performance.now() - started!;
+      setElapsed(Math.floor(elapsedMs / 1000));
+      timer = window.setTimeout(tick, 1000 - elapsedMs % 1000);
+    }
+    tick();
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, [started]);
   function pause() {
-    if (started === null) { setStarted(Date.now()); return; }
-    setSeconds(seconds + Math.floor((Date.now() - started) / 1000));
+    if (started === null) { setStarted(performance.now()); return; }
+    setSeconds(seconds + Math.floor((performance.now() - started) / 1000));
     setStarted(null);
     setElapsed(0);
   }
@@ -83,8 +94,18 @@ function DurationEditor({ quest, onClose }: { quest: Quest; onClose: (earned?: b
   </Modal>;
 }
 
+function DayActions({ disabled }: { disabled: boolean }) {
+  const { state, date, today, change } = useGame();
+  const day = state.days[date];
+  return <div className="quest-footer">
+    <small className="quest-footer-date">{disabled ? 'Select a date in this month' : (date === today ? 'Today · ' : '') + dateLabel(date)}</small>
+    <button className="button text" disabled={disabled} onClick={() => change(draft => { const day = ensureDay(draft, date); day.rest = !day.rest; })}><Moon size={16} /> {day?.rest && !disabled ? 'Resume regular day' : 'Mark as rest day'}</button>
+    {(disabled || !day) && <button className="button text" disabled={disabled} onClick={() => change(draft => { ensureDay(draft, date); })}>Record zero-completion day</button>}
+  </div>;
+}
+
 export function DailyQuests({ dashboard = false, linkedQuest }: { dashboard?: boolean; linkedQuest?: string }) {
-  const { state, date, today, change, setDate, reduced } = useGame();
+  const { state, date, today, change, setDate } = useGame();
   const info = dayInfo(state, date);
   const [editing, setEditing] = useState<Quest | null>(null);
   const [floating, setFloating] = useState<{ id: string; key: number } | null>(null);
@@ -123,15 +144,11 @@ export function DailyQuests({ dashboard = false, linkedQuest }: { dashboard?: bo
             }}>{result.done ? <Check size={16} /> : <Plus size={15} />}</button>
             : <button className="quest-check time-check" aria-label={'Log duration for ' + quest.name} title={result.actual === null ? 'Log duration' : duration(result.actual) + ' logged'}
                 onClick={() => setEditing(quest)}>{result.done ? <Check size={14} /> : <Clock3 size={14} />}{result.actual !== null && <small>{result.actual}m</small>}</button>}
-          <AnimatePresence>{floating?.id === quest.id && <motion.span key={floating.key} className="floating" initial={reduced ? false : { opacity: 0, y: 8 }} animate={reduced ? undefined : { opacity: 1, y: -8 }} exit={reduced ? undefined : { opacity: 0, y: -20 }}>+{quest.exp} EXP · +{questGold(quest.exp)} G</motion.span>}</AnimatePresence>
+          {floating?.id === quest.id && <span key={floating.key} className="floating">+{quest.exp} EXP · +{questGold(quest.exp)} G</span>}
         </div>;
       })}
     </div>
-    <div className="quest-footer">
-      <button className="button text" onClick={() => change(draft => { const day = ensureDay(draft, date); day.rest = !day.rest; })}><Moon size={16} /> {info.rest ? 'Resume regular day' : 'Mark as rest day'}</button>
-      {dashboard ? <a href="#quests">Open quest log <ArrowRight size={15} /></a>
-      : !info.recorded && <button className="button text" onClick={() => change(draft => { ensureDay(draft, date); })}>Record zero-completion day</button>}
-    </div>
+    {dashboard && <div className="quest-footer"><a href="#quests">Open quest log <ArrowRight size={15} /></a></div>}
     {editing && <DurationEditor quest={editing} onClose={earned => { if (earned) flash(editing.id); setEditing(null); }} />}
   </Panel>;
 }
@@ -156,7 +173,7 @@ export function AttributesPanel({ detailed = false }: { detailed?: boolean }) {
 }
 
 export function MainQuestPanel() {
-  const { state, today } = useGame();
+  const { state, today, activity } = useGame();
   const project = state.projects.find(item => item.id === state.mainId);
   const completed = project?.milestones.filter(item => item.completed).length ?? 0;
   const next = project?.milestones.find(item => !item.completed);
@@ -165,41 +182,46 @@ export function MainQuestPanel() {
       <p>{project.description}</p><Meter value={project.milestones.length ? completed / project.milestones.length * 100 : project.completed ? 100 : 0} label="Main quest milestones" />
       <div className="legacy-meta"><span>{completed}/{project.milestones.length} milestones</span><span>{project.deadline ? dateLabel(project.deadline, { month: 'short', day: 'numeric' }) : 'No deadline'}</span></div>
       {next && <span className="legacy-hours"><Flag size={14} /> Next · {next.name}</span>}
-      <span className="legacy-hours"><Clock3 size={14} /> {duration(projectMinutes(state, project, today))} work logged</span>
+      <span className="legacy-hours"><Clock3 size={14} /> {duration(projectMinutes(state, project, today, activity.totals.portfolio))} work logged</span>
       <a href="#quests/projects" className="link">View milestones <ArrowRight size={14} /></a>
     </div> : <Empty>Set an active main quest in the Quest Log.</Empty>}
   </Panel>;
 }
 
-export function Heatmap({ history = false }: { history?: boolean }) {
-  const { state, today, date: selected, openDate } = useGame();
-  const [offset, setOffset] = useState(0);
-  const end = addDays(today, -90 * offset);
-  const start = addDays(end, -89);
-  const leading = (new Date(start).getUTCDay() + 6) % 7;
-  const length = Math.ceil((leading + 90) / 7) * 7;
-  const first = addDays(start, -leading);
-  const startLabel = start.slice(0, 4) === end.slice(0, 4) ? dateLabel(start, { month: 'short', day: 'numeric' }) : dateLabel(start);
-  return <Panel title="Quest Activity" icon={<CalendarDays size={18} />} detail={'90 days · ' + startLabel + ' – ' + dateLabel(end)} actions={history &&
-    <div className="row-actions"><button className="icon-button" aria-label="Earlier 90 days" onClick={() => setOffset(offset + 1)}><ChevronLeft size={17} /></button>
-      <button className="icon-button" aria-label="Later 90 days" disabled={offset === 0} onClick={() => setOffset(offset - 1)}><ChevronRight size={17} /></button></div>}>
-    <div className="heatmap" style={{ gridTemplateColumns: 'auto repeat(' + length / 7 + ', minmax(0, 1fr))' }}>
-      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(weekday => <span className="heat-weekday" key={weekday}>{weekday}</span>)}
-      {Array.from({ length }, (_, index) => {
-        const date = addDays(first, index);
-        if (date < start || date > end) return <span className="heat-blank" key={date} />;
-        const info = dayInfo(state, date);
-        const type = info.rest ? 'rest' : !info.recorded ? 'unrecorded' : info.percent === 100 ? 'full' : info.percent ? 'partial' : 'zero';
-        const status = type === 'rest' ? 'Rest day' : type === 'unrecorded' ? 'Unrecorded' : info.percent + '% complete';
-        const isToday = date === today;
-        const label = (isToday ? 'Today · ' : '') + dateLabel(date, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + status;
-        return <button key={date} type="button" className={'heat-cell heat-' + type + (date === selected ? ' selected' : '')} title={label} aria-label={label}
-          aria-current={isToday ? 'date' : undefined}
-          onClick={() => openDate(date)} />;
+export function CalendarHistory() {
+  const { state, date, today, setDate } = useGame();
+  const selectedMonth = date.slice(0, 7);
+  const [view, setView] = useState({ date, month: selectedMonth });
+  const month = view.date === date ? view.month : selectedMonth;
+  if (view.date !== date) setView({ date, month });
+
+  const first = month + '-01';
+  const leading = (new Date(first).getUTCDay() + 6) % 7;
+  const previousMonth = addDays(first, -1).slice(0, 7);
+  const nextMonth = addDays(first, 32).slice(0, 7);
+  const days = diffDays(first, nextMonth + '-01');
+
+  return <Panel title="Calendar History" icon={<CalendarDays size={18} />} detail={dateLabel(first, { month: 'long', year: 'numeric' })} actions={
+    <div className="row-actions">
+      <button type="button" className="icon-button" aria-label="Previous month" disabled={month === '0001-01'} onClick={() => setView({ date, month: previousMonth })}><ChevronLeft size={17} /></button>
+      <button type="button" className="icon-button" aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => setView({ date, month: nextMonth })}><ChevronRight size={17} /></button>
+    </div>}>
+    <div className="calendar">
+      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(weekday => <strong key={weekday}>{weekday}</strong>)}
+      {Array.from({ length: leading }, (_, index) => <span key={index} aria-hidden="true" />)}
+      {Array.from({ length: days }, (_, index) => {
+        const day = addDays(first, index);
+        const info = dayInfo(state, day);
+        const future = day > today;
+        const label = future ? 'Future' : info.rest ? 'Rest' : info.recorded ? info.percent + '%' : '—';
+        const selected = day === date;
+        return <button type="button" key={day} className={'calendar-day' + (selected ? ' selected' : '') + (!future && info.percent > 0 ? ' calendar-active' : '')}
+          disabled={future} aria-current={day === today ? 'date' : undefined} aria-pressed={selected}
+          aria-label={dateLabel(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + ', ' + (label === '—' ? 'unrecorded' : label)}
+          onClick={() => setDate(day)}><strong>{index + 1}</strong><small>{label}</small></button>;
       })}
     </div>
-    <div className="heat-legend">{(offset === 0 ? [['today', 'Today']] : []).concat([['unrecorded', 'Unrecorded'], ['zero', '0%'], ['partial', 'Partial'], ['full', 'Complete'], ['rest', 'Rest']]).map(([id, label]) =>
-      <span key={id}><i className={'heat-cell heat-' + id} />{label}</span>)}</div>
+    <DayActions disabled={month !== selectedMonth} />
   </Panel>;
 }
 
@@ -229,13 +251,12 @@ function RecentAchievements() {
 }
 
 function WeekPanel() {
-  const { state, today } = useGame();
+  const { state, today, activity } = useGame();
   const start = addDays(today, -6);
-  const stats = activityStats(state, today);
   const week = consistency(state, start, today, today);
-  const completed = stats.dates.filter(date => date >= start).reduce((sum, date) => sum + dayInfo(state, date).completed.length, 0);
+  const completed = Array.from({ length: 7 }, (_, index) => dayInfo(state, addDays(start, index)).completed.length).reduce((sum, count) => sum + count, 0);
   return <Panel title="Weekly Summary" icon={<Flame size={18} />} detail={dateLabel(start, { month: 'short', day: 'numeric' }) + ' – ' + dateLabel(today, { month: 'short', day: 'numeric' })}>
-    <div className="summary-grid"><div><strong>{week.rate}%</strong><span>Active days</span></div><div><strong>{stats.current}</strong><span>Current streak</span></div><div><strong>{stats.longest}</strong><span>Longest streak</span></div></div>
+    <div className="summary-grid"><div><strong>{week.rate}%</strong><span>Active days</span></div><div><strong>{activity.current}</strong><span>Current streak</span></div><div><strong>{activity.longest}</strong><span>Longest streak</span></div></div>
     <p>{completed} quests completed in the last 7 days</p>
     <a className="link" href="#statistics">View statistics <ArrowRight size={14} /></a>
   </Panel>;
@@ -251,7 +272,7 @@ export function Dashboard() {
     <Hero />
     <div className="section-divider"><span><Crest theme={theme.id} size={17} /> {season.name}</span><span className="divider-line" /><a className="link subtle" href="#statistics">Season overview <ArrowDownRight size={13} /></a></div>
     <div className="dashboard-grid">
-      <div className="stack"><DailyQuests dashboard /><Heatmap /><RecentAchievements /></div>
+      <div className="stack"><DailyQuests dashboard /><CalendarHistory /><RecentAchievements /></div>
       <div className="stack"><AttributesPanel /><MainQuestPanel /><MoodPanel /><WeekPanel /></div>
     </div>
     <div className="dashboard-footer"><span>DAILY TRACKER QUEST</span><DateField date={date} today={today} onChange={setDate} label="Dashboard log date" /></div>

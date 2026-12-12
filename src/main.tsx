@@ -9,5 +9,5 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     void navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {
       console.warn('Daily Tracker Quest could not register its offline worker.');
     });
-  });
+  }, { once: true });
 }

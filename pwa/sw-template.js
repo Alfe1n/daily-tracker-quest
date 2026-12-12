@@ -4,7 +4,7 @@ self.addEventListener('install', event => {
   const urls = __FILES__.map(file => new URL(file, self.registration.scope));
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll(urls.map(url => new Request(url, { cache: 'reload' })));
+    await cache.addAll(urls.map(url => new Request(url, { cache: url.pathname.includes('/assets/') ? 'default' : 'reload' })));
   })());
 });
 

@@ -1,20 +1,22 @@
+import { memo } from 'react';
 import type { ThemeId } from '../game/schema';
 
-export function Crest({ theme = 'wanderer', size = 44 }: { theme?: ThemeId; size?: number }) {
-  const core = {
+const crests = {
     wanderer: <><path d="M13 12h22v13c0 7-6 12-11 15-5-3-11-8-11-15Z"/><path d="m24 16 3 8 7 2-7 2-3 8-3-8-7-2 7-2Z" fill="currentColor" strokeWidth=".5"/></>,
     apprentice: <><path d="M24 38V13m0 19C8 30 10 20 10 20c11 0 14 7 14 12Zm0-5c16-2 14-12 14-12-11 0-14 7-14 12Z"/><path d="M24 12c-7 5 0 11 0 11s7-6 0-11Z" fill="currentColor"/></>,
     adept: <><path d="M12 12h24v16l-12 12-12-12Z"/><path d="m24 13 3 5-2 14h-2l-2-14Zm-8 13h16m-8 6v5"/><path d="M9 15v16l7 7m23-23v16l-7 7"/></>,
     master: <><circle cx="24" cy="25" r="13"/><path d="m24 10 14 24H10l14-24Zm0 30L10 16h28L24 40Z"/><circle cx="24" cy="25" r="3" fill="currentColor"/></>,
     ascendant: <><path d="m10 16 8 10 6-14 6 14 8-10-4 18H14ZM14 39h20"/><path d="m24 24 3 6-3 5-3-5Z" fill="currentColor"/></>,
     legend: <><circle cx="24" cy="24" r="11"/><path d="m24 9 3 12 12 3-12 3-3 12-3-12-12-3 12-3Z" fill="currentColor"/><path d="m12 13 5 5m19-5-5 5m-19 17 5-5m19 5-5-5"/></>,
-  };
-  return <svg width={size} height={size} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
-    <path d="M24 2 44 13v22L24 46 4 35V13Z" strokeOpacity=".6"/><path d="M24 6 41 15v18L24 42 7 33V15Z" strokeOpacity=".25"/>{core[theme]}
-  </svg>;
-}
+};
 
-export function Avatar({ avatar, theme = 'wanderer', name }: { avatar: 'sentinel' | 'scout' | 'sage'; theme?: ThemeId; name?: string }) {
+export const Crest = memo(function Crest({ theme = 'wanderer', size = 44 }: { theme?: ThemeId; size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+    <path d="M24 2 44 13v22L24 46 4 35V13Z" strokeOpacity=".6"/><path d="M24 6 41 15v18L24 42 7 33V15Z" strokeOpacity=".25"/>{crests[theme]}
+  </svg>;
+});
+
+export const Avatar = memo(function Avatar({ avatar, theme = 'wanderer', name }: { avatar: 'sentinel' | 'scout' | 'sage'; theme?: ThemeId; name?: string }) {
   const palette = {
     sentinel: ['#84775c', '#302e26', '#191916'],
     scout: ['#909674', '#3e4937', '#181e19'],
@@ -52,9 +54,9 @@ export function Avatar({ avatar, theme = 'wanderer', name }: { avatar: 'sentinel
       <path d="m60 88 5 5-5 5-5-5Z" fill="currentColor"/>
     </svg>
   </span>;
-}
+});
 
-export function Landscape() {
+export const Landscape = memo(function Landscape() {
   return <svg className="landscape" viewBox="0 0 900 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="sky" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor="#352f22"/><stop offset="1" stopColor="#655137"/></linearGradient></defs>
     <path d="M0 0h900v270H0z" fill="url(#sky)"/>
@@ -68,4 +70,4 @@ export function Landscape() {
     <path d="m648 77 5-2 5 2m-33 4 3-2 4 2m143 12 3-2 3 2" stroke="#c6a67e" strokeOpacity=".38" fill="none"/>
     <path d="M0 249c212-51 279 8 428-12s248 2 350-20c65-14 96 5 122 1v52H0Z" fill="#181a16"/>
   </svg>;
-}
+});

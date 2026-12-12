@@ -1,15 +1,15 @@
 import { createContext, useContext, useEffect, useRef, type FormEvent, type ReactNode } from 'react';
-import { motion } from 'motion/react';
 import { ArrowDown, ArrowUp, BookOpen, Check, CircleHelp, Coins, Feather, Flame, HeartPulse, Mountain, Sparkles, Swords, Target, X, Zap } from 'lucide-react';
-import { ATTRIBUTE_NAMES, BADGES, dateLabel, formatNumber, type character } from '../game/engine';
+import { ATTRIBUTE_NAMES, BADGES, dateLabel, formatNumber, type gameProgress } from '../game/engine';
 import type { Attribute, BadgeId, State, ThemeId } from '../game/schema';
 
 export type Change = (draft: State) => void | boolean;
 type GameContext = {
-  state: State; today: string; player: ReturnType<typeof character>;
-  theme: ThemeId; reduced: boolean;
+  state: State; today: string; player: ReturnType<typeof gameProgress>['player']; activity: ReturnType<typeof gameProgress>['activity'];
+  theme: ThemeId;
   date: string; setDate: (date: string) => void; openDate: (date: string, questId?: string) => void;
   change: (update: Change, sound?: 'redeem') => boolean;
+  setVolume: (volume: number) => void;
   replace: (state: State) => boolean;
   notify: (message: string) => void;
 };
@@ -24,10 +24,9 @@ export function AttributeTag({ attribute }: { attribute: Attribute }) {
 }
 
 export function Meter({ value, label, className = '' }: { value: number; label: string; className?: string }) {
-  const { reduced } = useGame();
   const width = Math.max(0, Math.min(100, value));
   return <div className={'meter ' + className} role="progressbar" aria-label={label} aria-valuenow={Math.round(width)} aria-valuemin={0} aria-valuemax={100}>
-    <motion.div initial={false} animate={{ width: width + '%' }} transition={{ duration: reduced ? 0 : 0.45, ease: 'easeOut' }} />
+    <div style={{ transform: 'scaleX(' + width / 100 + ')' }} />
   </div>;
 }
 

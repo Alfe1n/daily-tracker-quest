@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { initialState } from './defaults';
 import { ensureDay, saveQuestResult } from './engine';
-import { loadState, parseBackup, saveState, storageKey } from './storage';
+import { createSaveAccess, loadState, parseBackup, saveState, storageKey } from './storage';
 
 describe('local saves', () => {
   it('round-trips a save with dates and quest snapshots', () => {
@@ -29,6 +29,31 @@ describe('local saves', () => {
     const projects = previous.projects.map(({ work: _work, ...project }) => project);
     const parsed = parseBackup(JSON.stringify({ ...previous, version: 1, projects }));
     expect(parsed).toEqual(initialState());
+  });
+
+  it('defaults legacy performance settings without changing the equipped theme or journal', () => {
+    const state = initialState();
+    state.unlockedThemes.push('adept');
+    state.settings.theme = 'adept';
+    state.journal['2026-12-12'] = { mood: 'good', notes: 'Keep this', accomplishments: '', challenges: '', reflection: '', priorities: '' };
+    const { performance: _mode, atmosphere: _atmosphere, ...settings } = state.settings;
+    expect(parseBackup(JSON.stringify({ ...state, settings }))).toEqual(state);
+    state.settings.performance = 'immersive';
+    state.settings.atmosphere = false;
+    expect(parseBackup(JSON.stringify(state))).toEqual(state);
+  });
+
+  it('reuses validated snapshots and detects external changes and corrupt saves', () => {
+    let text: string | null = null;
+    const access = createSaveAccess(() => ({ getItem: () => text, setItem: (_key, value) => { text = value; } }));
+    expect(access.read()).toBe(access.read());
+    const state = initialState();
+    expect(access.write(state)).toBe('');
+    expect(access.read().state).toBe(state);
+    text = JSON.stringify({ ...state, player: { ...state.player, name: 'New name' } });
+    expect(access.read().state.player.name).toBe('New name');
+    text = '{ broken';
+    expect(access.read().blocked).toBe(true);
   });
 
   it('protects corrupted saves and reports write failures', () => {

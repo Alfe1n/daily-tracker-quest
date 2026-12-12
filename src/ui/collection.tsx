@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Check, Coins, Film, Gamepad2, Gift, LockKeyhole, Palette, Pencil, Plus, ShoppingBag, Sparkles, Star, Trophy, Utensils } from 'lucide-react';
+import { BookOpen, Check, Coins, Film, Gamepad2, Gift, LockKeyhole, Palette, Pencil, Plus, ShoppingBag, Sparkles, Star, Utensils } from 'lucide-react';
 import { BADGES, badgeProgress, dateLabel, duration, equipTheme, formatNumber, redeem, THEMES, uid } from '../game/engine';
 import { avatars, rewardIcons, type Reward, type ThemeId } from '../game/schema';
 import { Avatar, Crest } from './art';
@@ -17,8 +17,8 @@ export function CharacterPage() {
 }
 
 export function Achievements() {
-  const { state, today } = useGame();
-  const values = badgeProgress(state, today);
+  const { state, today, activity, player } = useGame();
+  const values = badgeProgress(state, today, activity, player.level);
   const [category, setCategory] = useState('All');
   const count = Object.keys(state.achievements).length;
   return <><PageHead eyebrow="TROPHY HALL" title="Achievements" description={count + ' of ' + BADGES.length + ' badges earned'} />

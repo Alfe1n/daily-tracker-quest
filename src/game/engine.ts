@@ -7,10 +7,19 @@ export function todayKey(date = new Date()) {
 }
 export const diffDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / dayMs);
 export const addDays = (date: string, offset: number) => new Date(Date.parse(date) + offset * dayMs).toISOString().slice(0, 10);
-export const dateLabel = (date: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }) =>
-  new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(date));
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+export function dateLabel(date: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' }) {
+  const key = JSON.stringify(options);
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' });
+    dateFormatters.set(key, formatter);
+  }
+  return formatter.format(new Date(date));
+}
 export const duration = (minutes: number) => minutes >= 60 ? Math.floor(minutes / 60) + 'h ' + minutes % 60 + 'm' : minutes + 'm';
-export const formatNumber = (value: number) => new Intl.NumberFormat('en-US').format(value);
+const numberFormatter = new Intl.NumberFormat('en-US');
+export const formatNumber = (value: number) => numberFormatter.format(value);
 
 export const THEMES = [
   { id: 'wanderer', level: 1, rank: 'The Wanderer', material: 'Worn iron & bronze', detail: 'The road begins beneath an iron sky.' },
@@ -58,9 +67,8 @@ function sessionMinutes(state: State, date: string, activity: Activity | null) {
   return sessions.reduce((sum, item) => sum + (item.date === date ? item.minutes : 0), 0);
 }
 
-export function evaluateQuest(state: State, date: string, quest: Quest) {
+export function evaluateQuest(state: State, date: string, quest: Quest, sessions = sessionMinutes(state, date, quest.activity)) {
   const result = state.days[date]?.results[quest.id] ?? emptyResult();
-  const sessions = sessionMinutes(state, date, quest.activity);
   const actual = result.minutes === null && sessions === 0 ? null : Math.max(result.minutes ?? 0, sessions);
   const done = quest.kind === 'boolean' ? result.done
     : quest.kind === 'minimum' ? actual !== null && actual >= quest.target
@@ -103,10 +111,10 @@ export const BADGES: { id: BadgeId; name: string; description: string; exp: numb
   { id: 'level50', name: 'Legendary', description: 'Reach character level 50.', exp: 500, category: 'Rank', goal: 50 },
 ];
 
-export function ledger(state: State, today: string): LedgerEntry[] {
+function collectLedger(state: State, today: string, completedDays: ReadonlyMap<string, Quest[]>): LedgerEntry[] {
   const entries: LedgerEntry[] = [];
-  for (const date of Object.keys(state.days).filter(date => date <= today)) {
-    for (const quest of dayInfo(state, date).completed) {
+  for (const [date, completed] of completedDays) {
+    for (const quest of completed) {
       entries.push({ id: dailyKey(date, quest.id), date, exp: quest.exp, gold: questGold(quest.exp), attribute: quest.attribute, kind: 'daily' });
     }
   }
@@ -123,41 +131,72 @@ export function ledger(state: State, today: string): LedgerEntry[] {
   for (const item of state.redemptions) {
     entries.push({ id: 'redemption:' + item.id, date: item.at, exp: 0, gold: -item.cost, kind: 'redemption' });
   }
+  return entries;
+}
+
+function sortLedger(entries: LedgerEntry[]) {
   return entries.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 
-export function activityStats(state: State, today: string) {
+export function ledger(state: State, today: string) {
+  return sortLedger(collectLedger(state, today, summarizeHistory(state, today).completedDays));
+}
+
+function summarizeHistory(state: State, today: string) {
   const legacyLogs = state.projects.find(item => item.id === 'legacy')?.work ?? [];
-  const dates = [...new Set([...Object.keys(state.days), ...[...state.reading, ...state.drawing, ...legacyLogs].map(item => item.date)])]
-    .filter(date => date <= today).sort();
-  const totals = Object.fromEntries(activityIds.map(id => [id, 0])) as Record<Activity, number>;
-  let completed = 0;
-  const active: string[] = [];
-  for (const date of dates) {
-    const info = dayInfo(state, date);
-    completed += info.completed.length;
-    if (info.completed.length) active.push(date);
-    for (const id of activityIds) totals[id] += activityMinutes(state, date, id);
+  const sessionTotals = new Map<string, Partial<Record<Activity, number>>>();
+  for (const [activity, logs] of [['reading', state.reading], ['drawing', state.drawing], ['portfolio', legacyLogs]] as const) {
+    for (const { date, minutes } of logs) {
+      if (date > today) continue;
+      let day = sessionTotals.get(date);
+      if (!day) sessionTotals.set(date, day = {});
+      day[activity] = (day[activity] ?? 0) + minutes;
+    }
   }
+  const dates = [...new Set([...Object.keys(state.days).filter(date => date <= today), ...sessionTotals.keys()])].sort();
+  const totals = Object.fromEntries(activityIds.map(id => [id, 0])) as Record<Activity, number>;
+  const completedDays = new Map<string, Quest[]>();
+  let completed = 0;
   let longest = 0;
   let run = 0;
   let last = '';
-  for (const date of active) {
+  for (const date of dates) {
+    const sessions = sessionTotals.get(date);
+    const minutes = { ...sessions };
+    const quests = state.days[date]?.quests ?? [];
+    const done: Quest[] = [];
+    for (const quest of quests) {
+      const activity = quest.activity;
+      const result = evaluateQuest(state, date, quest, activity ? sessions?.[activity] ?? 0 : 0);
+      if (result.done) done.push(quest);
+      if (activity) minutes[activity] = Math.max(minutes[activity] ?? 0, result.actual ?? 0);
+    }
+    for (const id of activityIds) totals[id] += minutes[id] ?? 0;
+    if (!done.length) continue;
+    completedDays.set(date, done);
+    completed += done.length;
     run = last && diffDays(last, date) === 1 ? run + 1 : 1;
     longest = Math.max(longest, run);
     last = date;
   }
   const current = last && diffDays(last, today) <= 1 ? run : 0;
-  return { dates, totals, completed, active: active.length, current, longest };
+  return { completedDays, activity: { dates, totals, completed, active: completedDays.size, current, longest } };
 }
 
-export function projectMinutes(state: State, project: Project, today: string) {
-  return project.id === 'legacy' ? activityStats(state, today).totals.portfolio
+export function activityStats(state: State, today: string) {
+  return summarizeHistory(state, today).activity;
+}
+
+export function projectMinutes(state: State, project: Project, today: string, portfolio?: number) {
+  return project.id === 'legacy' ? portfolio ?? activityStats(state, today).totals.portfolio
     : project.work.filter(entry => entry.date <= today).reduce((sum, item) => sum + item.minutes, 0);
 }
 
 export function character(state: State, today: string) {
-  const entries = ledger(state, today);
+  return characterFromLedger(ledger(state, today));
+}
+
+function characterFromLedger(entries: LedgerEntry[]) {
   let exp = 0, earned = 0, spent = 0;
   const stats = { VIT: 0, INT: 0, CRT: 0, WIS: 0, DIS: 0 };
   for (const entry of entries) {
@@ -170,9 +209,12 @@ export function character(state: State, today: string) {
   return { ...progression(exp), exp, earned, spent, gold: Math.max(0, net), adjustment: Math.max(0, -net), stats, entries };
 }
 
-export function badgeProgress(state: State, today: string): Record<BadgeId, number> {
-  const activity = activityStats(state, today);
-  const level = character(state, today).level;
+export function gameProgress(state: State, today: string) {
+  const { completedDays, activity } = summarizeHistory(state, today);
+  return { player: characterFromLedger(sortLedger(collectLedger(state, today, completedDays))), activity };
+}
+
+export function badgeProgress(state: State, today: string, activity = activityStats(state, today), level = character(state, today).level): Record<BadgeId, number> {
   const portfolio = state.projects.some(project => project.id === 'legacy' && project.milestones.length && project.milestones.every(item => item.completed && item.completed <= today));
   return {
     first: activity.completed, streak: activity.longest, deep: activity.totals.portfolio,
@@ -184,18 +226,30 @@ export function badgeProgress(state: State, today: string): Record<BadgeId, numb
 }
 
 export function reconcile(state: State, today: string) {
+  return reconcileProgress(state, today).unlocked;
+}
+
+export function reconcileProgress(state: State, today: string) {
+  const { completedDays, activity } = summarizeHistory(state, today);
+  const entries = collectLedger(state, today, completedDays);
+  let exp = entries.reduce((sum, entry) => sum + entry.exp, 0);
+  let { level } = progression(exp);
+  const progress = badgeProgress(state, today, activity, level);
   const badges: BadgeId[] = [];
-  let added: BadgeId[];
-  do {
-    const progress = badgeProgress(state, today);
-    added = BADGES.filter(badge => !state.achievements[badge.id] && progress[badge.id] >= badge.goal).map(badge => badge.id);
-    for (const id of added) state.achievements[id] = today;
-    badges.push(...added);
-  } while (added.length);
-  const level = character(state, today).level;
+  while (true) {
+    const added = BADGES.filter(badge => !state.achievements[badge.id] && (badge.category === 'Rank' ? level : progress[badge.id]) >= badge.goal);
+    if (!added.length) break;
+    for (const badge of added) {
+      state.achievements[badge.id] = today;
+      entries.push({ id: 'badge:' + badge.id, date: today, exp: badge.exp, gold: 0, kind: 'achievement' });
+      badges.push(badge.id);
+      exp += badge.exp;
+    }
+    level = progression(exp).level;
+  }
   const themes = THEMES.filter(theme => theme.level <= level && !state.unlockedThemes.includes(theme.id)).map(theme => theme.id);
   state.unlockedThemes.push(...themes);
-  return { badges, themes };
+  return { unlocked: { badges, themes }, progress: { activity, player: characterFromLedger(sortLedger(entries)) } };
 }
 
 export function equipTheme(state: State, theme: ThemeId) {

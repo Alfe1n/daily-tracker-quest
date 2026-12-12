@@ -1,38 +1,13 @@
 import { useState } from 'react';
-import { Activity, CalendarDays, ChevronLeft, ChevronRight, Coins, Flag, TrendingUp, Trophy, Zap } from 'lucide-react';
-import { activityStats, addDays, ATTRIBUTE_NAMES, attributes, consistency, dateLabel, dayInfo, duration, formatNumber, progression, reviewSeason } from '../game/engine';
+import { Activity, CalendarDays, Coins, Flag, TrendingUp, Trophy, Zap } from 'lucide-react';
+import { addDays, ATTRIBUTE_NAMES, attributes, consistency, dateLabel, duration, formatNumber, progression, reviewSeason } from '../game/engine';
 import { activityIds, type Attribute } from '../game/schema';
 import { Empty, Field, Form, Meter, Modal, Notes, PageHead, Panel, str, useGame } from './common';
-import { Heatmap, MainQuestPanel } from './dashboard';
+import { CalendarHistory, MainQuestPanel } from './dashboard';
 
 const activityTitles = {
   portfolio: 'Portfolio work', exercise: 'Exercise', reading: 'Reading', drawing: 'Drawing', gaming: 'Gaming',
 };
-
-function Calendar() {
-  const { state, today, openDate, date } = useGame();
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const first = month + '-01';
-  const startDay = (new Date(first).getUTCDay() + 6) % 7;
-  const nextMonth = addDays(first, 32).slice(0, 7);
-  const previousMonth = addDays(first, -1).slice(0, 7);
-  const last = +addDays(nextMonth + '-01', -1).slice(-2);
-  return <Panel title="Calendar History" detail={dateLabel(first, { month: 'long', year: 'numeric' })} icon={<CalendarDays size={18} />} actions={
-    <div className="row-actions"><button className="icon-button" aria-label="Previous month" onClick={() => setMonth(previousMonth)}><ChevronLeft size={17} /></button>
-      <button className="icon-button" aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(nextMonth)}><ChevronRight size={17} /></button></div>}>
-    <div className="calendar">
-      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(item => <strong key={item}>{item}</strong>)}
-      {Array.from({ length: startDay }, (_, index) => <span key={'blank-' + index} />)}
-      {Array.from({ length: last }, (_, index) => {
-        const key = addDays(first, index);
-        const info = dayInfo(state, key);
-        const label = info.rest ? 'Rest' : info.recorded ? info.percent + '%' : key > today ? 'Future' : '—';
-        return <button className={'calendar-day' + (date === key ? ' selected' : '') + (info.percent ? ' calendar-active' : '')} key={key} disabled={key > today}
-          aria-label={dateLabel(key) + ', ' + (label === '—' ? 'unrecorded' : label)} onClick={() => openDate(key)}><strong>{index + 1}</strong><small>{label}</small></button>;
-      })}
-    </div>
-  </Panel>;
-}
 
 function Trends() {
   const { player, today } = useGame();
@@ -82,8 +57,7 @@ function SeasonSummary() {
 }
 
 export function Statistics() {
-  const { state, today, player } = useGame();
-  const activity = activityStats(state, today);
+  const { state, today, player, activity } = useGame();
   const week = consistency(state, addDays(today, -6), today, today);
   const month = consistency(state, today.slice(0, 7) + '-01', today, today);
   const byDay = new Map<string, number>();
@@ -98,7 +72,7 @@ export function Statistics() {
   }
   return <><PageHead eyebrow="JOURNEY RECORD" title="Statistics" description="Explore the activity and progress you’ve recorded." />
     <div className="dashboard-grid">
-      <div className="stack"><Trends /><Heatmap history /><Calendar />
+      <div className="stack"><Trends /><CalendarHistory />
         <Panel title="Level History" icon={<Zap size={18} />}>
           {levels.length ? <div className="rows">{levels.map(item => <div key={item.date} className="simple-row"><div className="grow"><strong>Level {item.level}</strong><small>{dateLabel(item.date)}</small></div><strong>{formatNumber(item.exp)} EXP</strong></div>)}</div>
             : <Empty>Your level history begins when you reach Level 2.</Empty>}

@@ -16,6 +16,7 @@ const unique = <T extends { id: string }>(items: T[]) => new Set(items.map(item 
 
 export const attributes = ['VIT', 'INT', 'CRT', 'WIS', 'DIS'] as const;
 export const themeIds = ['wanderer', 'apprentice', 'adept', 'master', 'ascendant', 'legend'] as const;
+export const performanceModes = ['eco', 'balanced', 'immersive'] as const;
 export const avatars = ['sentinel', 'scout', 'sage'] as const;
 export const moods = ['very bad', 'bad', 'neutral', 'good', 'excellent'] as const;
 export const drawingCategories = ['Sketching', 'Anatomy', 'Perspective', 'Environment', 'Character design', 'Free drawing'] as const;
@@ -62,6 +63,7 @@ export const stateSchema = z.object({
   settings: z.object({
     theme: z.enum(themeIds), sound: z.boolean(), volume: z.number().min(0).max(1),
     animation: z.enum(['full', 'subtle', 'off']), reducedMotion: z.boolean(),
+    performance: z.enum(performanceModes).default('balanced'), atmosphere: z.boolean().default(true),
   }),
   unlockedThemes: z.array(z.enum(themeIds)),
   seasons: z.array(season).min(1).refine(unique), seasonId: id,
