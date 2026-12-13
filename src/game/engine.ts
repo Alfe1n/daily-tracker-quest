@@ -51,7 +51,9 @@ export function seasonProgress(state: State, today: string) {
 
 export const emptyResult = (): QuestResult => ({ done: false, minutes: null, confirmed: false, at: null });
 export function ensureDay(state: State, date: string) {
-  return state.days[date] ??= { rest: false, quests: state.quests.filter(quest => quest.active).map(quest => ({ ...quest })), results: {} };
+  return state.days[date] ??= {
+    rest: false, quests: state.quests.filter(quest => quest.active).map(quest => quest.steps ? { ...quest, steps: [...quest.steps] } : { ...quest }), results: {},
+  };
 }
 
 export function saveQuestResult(state: State, date: string, questId: string, values: Partial<QuestResult>, today: string) {
@@ -59,6 +61,19 @@ export function saveQuestResult(state: State, date: string, questId: string, val
   const day = ensureDay(state, date);
   if (!day.quests.some(quest => quest.id === questId)) return;
   day.results[questId] = { ...emptyResult(), ...day.results[questId], ...values };
+}
+
+export function setQuestStep(state: State, date: string, questId: string, step: number, checked: boolean, today: string) {
+  if (date > today) return false;
+  const day = state.days[date];
+  const quest = day ? day.quests.find(item => item.id === questId) : state.quests.find(item => item.id === questId && item.active);
+  if (quest?.kind !== 'checklist' || !Number.isInteger(step) || !quest.steps?.[step]) return false;
+  const checkedSteps = day?.results[questId]?.checkedSteps ?? [];
+  if (checkedSteps.includes(step) === checked) return false;
+  const next = checked ? [...checkedSteps, step] : checkedSteps.filter(item => item !== step);
+  const done = next.length === quest.steps.length;
+  saveQuestResult(state, date, questId, { checkedSteps: next, done, at: done ? date : null }, today);
+  return true;
 }
 
 function sessionMinutes(state: State, date: string, activity: Activity | null) {
@@ -71,6 +86,7 @@ export function evaluateQuest(state: State, date: string, quest: Quest, sessions
   const result = state.days[date]?.results[quest.id] ?? emptyResult();
   const actual = result.minutes === null && sessions === 0 ? null : Math.max(result.minutes ?? 0, sessions);
   const done = quest.kind === 'boolean' ? result.done
+    : quest.kind === 'checklist' ? Boolean(quest.steps?.every((_, index) => result.checkedSteps?.includes(index)))
     : quest.kind === 'minimum' ? actual !== null && actual >= quest.target
     : actual !== null && result.confirmed && actual <= quest.target;
   return { ...result, actual, done, sessions };

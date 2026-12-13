@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Check, CircleHelp, Coins, Feather, Flame, HeartPulse, Mountain, Sparkles, Swords, Target, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, CircleHelp, Coins, Feather, Flame, HeartPulse, Languages, Mountain, Sparkles, Swords, Target, X, Zap } from 'lucide-react';
 import { ATTRIBUTE_NAMES, BADGES, dateLabel, formatNumber, type gameProgress } from '../game/engine';
 import type { Attribute, BadgeId, State, ThemeId } from '../game/schema';
 
@@ -17,7 +17,7 @@ export const Game = createContext<GameContext | null>(null);
 export const useGame = () => useContext(Game)!;
 
 export const AttributeIcon = { VIT: HeartPulse, INT: BookOpen, CRT: Feather, WIS: Sparkles, DIS: Target };
-export const QuestIcon = { ritual: Flame, training: Swords, responsibility: BookOpen, portfolio: Target, drawing: Feather, reading: BookOpen, leisure: Zap, reflection: Feather, rest: Mountain };
+export const QuestIcon = { ritual: Flame, training: Swords, responsibility: BookOpen, portfolio: Target, drawing: Feather, reading: BookOpen, leisure: Zap, reflection: Feather, rest: Mountain, linguist: Languages };
 export function AttributeTag({ attribute }: { attribute: Attribute }) {
   const Icon = AttributeIcon[attribute];
   return <span className={'attribute-tag attr-' + attribute} title={ATTRIBUTE_NAMES[attribute]}><Icon size={13} /> {attribute}</span>;

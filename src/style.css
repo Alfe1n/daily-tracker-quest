@@ -238,6 +238,9 @@ small { font-size: .78rem; }
 .quest-copy { min-width: 0; display: grid; gap: 4px; }
 .quest-copy strong { font-size: .91rem; font-weight: 680; line-height: 1.08; overflow-wrap: anywhere; }
 .quest-copy > span { font-size: .74rem; color: var(--muted); line-height: 1.18; overflow-wrap: anywhere; }
+.quest-checklist { grid-column: 2 / -1; display: grid; gap: 2px; padding-bottom: 4px; }
+.quest-checklist label { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; font-size: .82rem; }
+.quest-checklist input { width: 16px; height: 16px; margin: 0; flex: none; }
 .attribute-tag { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 38px; color: var(--attribute); background: var(--attr-bg); border: 1px solid color-mix(in srgb, var(--attribute), transparent 80%); border-radius: 4px; padding: 3px 4px; font-size: .59rem; font-weight: 720; }
 .reward-values { display: inline-flex; flex: none; align-items: center; gap: 7px; white-space: nowrap; font-size: .79rem; font-weight: 700; }
 .quest-row .reward-values { justify-content: flex-end; }

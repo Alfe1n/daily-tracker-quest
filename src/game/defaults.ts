@@ -9,6 +9,14 @@ export function emptyJournal(): Journal {
   return { mood: null, accomplishments: '', challenges: '', reflection: '', priorities: '', notes: '' };
 }
 
+export function linguistQuest(): Quest {
+  return {
+    id: 'linguist', name: 'The Linguist', targetText: 'Daily Quest · Language Mastery', description: '',
+    exp: 30, attribute: 'WIS', kind: 'checklist', target: 0, activity: null, active: true,
+    steps: ['Learn 3 new English phrases', 'Create 3 English sentences', 'Speak English for 5 minutes'],
+  };
+}
+
 export function defaultQuests(): Quest[] {
   const rows: [string, string, string, number, Quest['attribute'], Quest['kind'], number, Quest['activity']][] = [
     ['ritual', 'Morning Ritual', 'Complete your morning routine', 20, 'DIS', 'boolean', 0, null],
@@ -21,9 +29,9 @@ export function defaultQuests(): Quest[] {
     ['reflection', 'Reflection', 'Write in your daily journal', 20, 'WIS', 'boolean', 0, null],
     ['rest', 'Rest & Recovery', 'Follow your sleep schedule', 30, 'VIT', 'boolean', 0, null],
   ];
-  return rows.map(([id, name, targetText, exp, attribute, kind, target, activity]) => ({
+  return [...rows.map(([id, name, targetText, exp, attribute, kind, target, activity]) => ({
     id, name, targetText, exp, attribute, kind, target, activity, active: true, description: '',
-  }));
+  })), linguistQuest()];
 }
 
 function weekday(): ScheduleItem[] {

@@ -14,9 +14,10 @@ export function QuestDefinitions() {
     setKind(next.kind);
     setEditor(next);
   }
+  const isDuration = kind === 'minimum' || kind === 'maximum';
   return <Panel title="Daily Quest Definitions" icon={<Settings2 size={18} />} detail="Edits apply when a date is first recorded." actions={<button className="button primary" onClick={() => edit()}><Plus size={16} /> Add quest</button>}>
     <div className="rows">{state.quests.map(quest => <div className="simple-row" key={quest.id}>
-      <AttributeTag attribute={quest.attribute} /><div className="grow"><strong>{quest.name}</strong><small>{quest.kind === 'boolean' ? 'Checklist' : (quest.kind === 'minimum' ? 'Minimum ' : 'Maximum ') + quest.target + ' min'}{quest.active ? '' : ' · Inactive'}</small></div>
+      <AttributeTag attribute={quest.attribute} /><div className="grow"><strong>{quest.name}</strong><small>{quest.kind === 'checklist' ? quest.steps?.length + ' steps' : quest.kind === 'boolean' ? 'Checklist' : (quest.kind === 'minimum' ? 'Minimum ' : 'Maximum ') + quest.target + ' min'}{quest.active ? '' : ' · Inactive'}</small></div>
       <Rewards exp={quest.exp} gold={questGold(quest.exp)} />
       <button className="button secondary compact" onClick={() => change(draft => { const item = draft.quests.find(q => q.id === quest.id)!; item.active = !item.active; })}>{quest.active ? 'Deactivate' : 'Activate'}</button>
       <button className="icon-button" aria-label={'Edit ' + quest.name} onClick={() => edit(quest)}><Pencil size={16} /></button>
@@ -24,8 +25,9 @@ export function QuestDefinitions() {
     {editor && <Modal title={editor.name ? 'Edit daily quest' : 'New daily quest'} onClose={() => setEditor(null)}>
       <Form onClose={() => setEditor(null)} onSubmit={data => {
         const item: Quest = { ...editor, name: str(data, 'name'), description: str(data, 'description'), targetText: str(data, 'targetText'),
-          kind, target: kind === 'boolean' ? 0 : num(data, 'target'), attribute: str(data, 'attribute') as Quest['attribute'],
-          exp: num(data, 'exp'), activity: (str(data, 'activity') || null) as Quest['activity'] };
+          kind, target: isDuration ? num(data, 'target') : 0, attribute: str(data, 'attribute') as Quest['attribute'],
+          exp: num(data, 'exp'), activity: kind === 'checklist' ? null : (str(data, 'activity') || null) as Quest['activity'],
+          steps: kind === 'checklist' ? str(data, 'steps').split(/\r?\n/).map(step => step.trim()).filter(Boolean) : undefined };
         const saved = change(draft => { const index = draft.quests.findIndex(quest => quest.id === item.id); if (index < 0) draft.quests.push(item); else draft.quests[index] = item; });
         if (saved) setEditor(null);
       }}>
@@ -33,12 +35,13 @@ export function QuestDefinitions() {
         <Field label="Target text"><Text name="targetText" value={editor.targetText} max={400} required={false} /></Field>
         <Field label="Description"><Notes name="description" value={editor.description} /></Field>
         <div className="form-grid"><Field label="Quest type"><select value={kind} onChange={event => setKind(event.target.value as Quest['kind'])}>
-          <option value="boolean">Checklist</option><option value="minimum">Minimum duration</option><option value="maximum">Maximum duration</option>
+          <option value="boolean">Checklist</option><option value="checklist">Multi-step checklist</option><option value="minimum">Minimum duration</option><option value="maximum">Maximum duration</option>
         </select></Field>
         <Field label="Attribute"><select name="attribute" defaultValue={editor.attribute}>{attributes.map(id => <option key={id} value={id}>{ATTRIBUTE_NAMES[id]}</option>)}</select></Field>
-        {kind !== 'boolean' && <Field label="Target minutes"><Numeric name="target" value={editor.target} min={kind === 'minimum' ? 1 : 0} max={1440} /></Field>}
+        {isDuration && <Field label="Target minutes"><Numeric name="target" value={editor.target} min={kind === 'minimum' ? 1 : 0} max={1440} /></Field>}
         <Field label="EXP reward"><Numeric name="exp" value={editor.exp} /></Field>
-        <Field label="Linked activity"><select name="activity" defaultValue={editor.activity ?? ''}><option value="">None</option>{activityIds.map(id => <option value={id} key={id}>{id}</option>)}</select></Field></div>
+        {kind !== 'checklist' && <Field label="Linked activity"><select name="activity" defaultValue={editor.activity ?? ''}><option value="">None</option>{activityIds.map(id => <option value={id} key={id}>{id}</option>)}</select></Field>}</div>
+        {kind === 'checklist' && <Field label="Checklist steps (one per line)"><Notes name="steps" value={editor.steps?.join('\n')} /></Field>}
       </Form>
     </Modal>}
   </Panel>;

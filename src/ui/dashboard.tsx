@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownRight, ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Coins, Feather, Flame, Flag, Frown, Laugh, Meh, Moon, Plus, Shield, Smile, Swords, Target, Timer, Trophy, Annoyed } from 'lucide-react';
-import { addDays, attributeProgress, attributes, consistency, currentSeason, dateLabel, dayInfo, diffDays, duration, evaluateQuest, formatNumber, projectMinutes, questGold, saveQuestResult, seasonProgress, ensureDay } from '../game/engine';
+import { addDays, attributeProgress, attributes, consistency, currentSeason, dateLabel, dayInfo, diffDays, duration, evaluateQuest, formatNumber, projectMinutes, questGold, saveQuestResult, seasonProgress, ensureDay, setQuestStep } from '../game/engine';
 import { emptyJournal } from '../game/defaults';
 import { moods, type Quest } from '../game/schema';
 import { Avatar, Crest, Landscape } from './art';
@@ -113,7 +113,7 @@ export function DailyQuests({ dashboard = false, linkedQuest }: { dashboard?: bo
   useEffect(() => () => window.clearTimeout(timeout.id), [timeout]);
   useEffect(() => {
     if (!linkedQuest) return;
-    const control = document.getElementById('quest-' + linkedQuest)?.querySelector('button');
+    const control = document.getElementById('quest-' + linkedQuest)?.querySelector<HTMLElement>('button, input[type="checkbox"]');
     control?.focus();
   }, [linkedQuest]);
   function flash(id: string) {
@@ -131,13 +131,23 @@ export function DailyQuests({ dashboard = false, linkedQuest }: { dashboard?: bo
       {info.quests.map(quest => {
         const result = evaluateQuest(state, date, quest);
         const Icon = QuestIcon[quest.id as keyof typeof QuestIcon] ?? AttributeIcon[quest.attribute];
+        const steps = quest.kind === 'checklist' ? quest.steps : undefined;
+        const checkedSteps = result.checkedSteps ?? [];
+        const target = quest.targetText || (steps ? 'Complete every step' : quest.kind === 'boolean' ? 'Mark when complete' : (quest.kind === 'minimum' ? 'At least ' : 'At most ') + quest.target + ' minutes');
         return <div className={'quest-row attr-' + quest.attribute + (result.done ? ' done' : '')} key={quest.id} id={'quest-' + quest.id}>
           <span className="quest-icon"><Icon size={18} strokeWidth={1.75} /></span>
-          <div className="quest-copy"><strong>{quest.name}</strong><span>{quest.targetText || (quest.kind === 'boolean' ? 'Mark when complete' : (quest.kind === 'minimum' ? 'At least ' : 'At most ') + quest.target + ' minutes')}</span>
+          <div className="quest-copy"><strong>{quest.name}</strong><span>{target}</span>
+            {steps && <span aria-live="polite">{checkedSteps.length}/{steps.length} completed</span>}
             {quest.description && <span>{quest.description}</span>}</div>
           <AttributeTag attribute={quest.attribute} />
           <Rewards exp={quest.exp} gold={questGold(quest.exp)} />
-          {quest.kind === 'boolean' ? <button className="quest-check" aria-label={(result.done ? 'Undo ' : 'Complete ') + quest.name}
+          {steps ? <div className="quest-checklist" role="group" aria-label={quest.name + ' steps'}>
+            {steps.map((step, index) => <label key={index}><input type="checkbox" checked={checkedSteps.includes(index)} onChange={event => {
+              const checked = event.currentTarget.checked;
+              const saved = change(draft => setQuestStep(draft, date, quest.id, index, checked, today));
+              if (saved && checked && checkedSteps.length === steps.length - 1) flash(quest.id);
+            }} />{step}</label>)}
+          </div> : quest.kind === 'boolean' ? <button className="quest-check" aria-label={(result.done ? 'Undo ' : 'Complete ') + quest.name}
             aria-pressed={result.done} onClick={() => {
               change(draft => saveQuestResult(draft, date, quest.id, { done: !result.done, at: result.done ? null : date }, today));
               if (!result.done) flash(quest.id);

@@ -26,14 +26,21 @@ export const badgeIds = ['first', 'streak', 'deep', 'book', 'artist', 'creator',
 
 const quest = z.object({
   id, name, target: minutes, targetText: note, description: note,
-  kind: z.enum(['boolean', 'minimum', 'maximum']),
+  kind: z.enum(['boolean', 'minimum', 'maximum', 'checklist']),
   attribute: z.enum(attributes), exp: amount, active: z.boolean(),
   activity: z.enum(activityIds).nullable(),
+  steps: z.array(name).min(1).max(20).optional(),
+}).refine(quest => quest.kind !== 'checklist' || quest.steps, { path: ['steps'], message: 'Add at least one checklist step.' });
+const result = z.object({
+  done: z.boolean(), minutes: minutes.nullable(), confirmed: z.boolean(), at: date.nullable(),
+  checkedSteps: z.array(z.number().int().min(0).max(19)).max(20).refine(steps => new Set(steps).size === steps.length).optional(),
 });
-const result = z.object({ done: z.boolean(), minutes: minutes.nullable(), confirmed: z.boolean(), at: date.nullable() });
 const day = z.object({
   rest: z.boolean(), quests: z.array(quest).refine(unique), results: z.record(id, result),
-}).refine(day => Object.keys(day.results).every(key => day.quests.some(quest => quest.id === key)));
+}).refine(day => Object.entries(day.results).every(([key, result]) => {
+  const quest = day.quests.find(quest => quest.id === key);
+  return quest && (!result.checkedSteps || (quest.kind === 'checklist' && result.checkedSteps.every(step => step < (quest.steps?.length ?? 0))));
+}));
 const season = z.object({
   id, name, start: date, end: date, evaluation: date, deadline: date, goals: note,
   review: z.object({ at: date, notes: note, days: amount, active: amount, rate: z.number().min(0).max(100), exp: amount, portfolio: amount }).nullable(),

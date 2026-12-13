@@ -1,9 +1,10 @@
-import { initialState } from './defaults';
+import { initialState, linguistQuest } from './defaults';
+import { todayKey } from './engine';
 import { stateSchema, type State } from './schema';
 
 export const storageKey = 'daily-tracker-quest';
 
-export function parseBackup(text: string): State {
+export function parseBackup(text: string, today = todayKey()): State {
   let data: unknown;
   try { data = JSON.parse(text); }
   catch { throw new Error('The file does not contain valid JSON.'); }
@@ -18,7 +19,14 @@ export function parseBackup(text: string): State {
     const issue = parsed.error.issues[0];
     throw new Error('Invalid backup at ' + (issue.path.join('.') || 'root') + '. ' + issue.message);
   }
-  return parsed.data;
+  const state = parsed.data;
+  const quest = linguistQuest();
+  if (!state.quests.some(item => item.id === quest.id)) {
+    state.quests.push(quest);
+    const currentDay = state.days[today];
+    if (currentDay && !currentDay.quests.some(item => item.id === quest.id)) currentDay.quests.push(linguistQuest());
+  }
+  return state;
 }
 
 type StorageReader = Pick<Storage, 'getItem'>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialState } from './defaults';
-import { ensureDay, saveQuestResult } from './engine';
+import { ensureDay, saveQuestResult, setQuestStep } from './engine';
 import { createSaveAccess, loadState, parseBackup, saveState, storageKey } from './storage';
 
 describe('local saves', () => {
@@ -29,6 +29,20 @@ describe('local saves', () => {
     const projects = previous.projects.map(({ work: _work, ...project }) => project);
     const parsed = parseBackup(JSON.stringify({ ...previous, version: 1, projects }));
     expect(parsed).toEqual(initialState());
+  });
+
+  it('adds The Linguist to legacy saves and the current date while retaining older snapshots', () => {
+    const state = initialState();
+    state.quests = state.quests.filter(quest => quest.id !== 'linguist');
+    const previous = '2026-12-12', today = '2026-12-13';
+    saveQuestResult(state, previous, 'ritual', { done: true }, today);
+    ensureDay(state, today);
+    const restored = parseBackup(JSON.stringify(state), today);
+    expect(restored.days[previous]).toEqual(state.days[previous]);
+    expect(restored.days[today].quests.at(-1)?.id).toBe('linguist');
+    expect(setQuestStep(restored, today, 'linguist', 0, true, today)).toBe(true);
+    restored.quests.find(quest => quest.id === 'linguist')!.active = false;
+    expect(parseBackup(JSON.stringify(restored), today)).toEqual(restored);
   });
 
   it('defaults legacy performance settings without changing the equipped theme or journal', () => {

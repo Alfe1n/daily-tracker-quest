@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialState } from './defaults';
-import { activityStats, addDays, attributeProgress, character, consistency, dayInfo, ensureDay, equipTheme, ledger, newSeason, progression, questGold, reconcile, redeem, reviewSeason, saveQuestResult, seasonProgress, THEMES } from './engine';
+import { activityStats, addDays, attributeProgress, character, consistency, dayInfo, ensureDay, equipTheme, ledger, newSeason, progression, questGold, reconcile, redeem, reviewSeason, saveQuestResult, seasonProgress, setQuestStep, THEMES } from './engine';
 import type { State } from './schema';
 
 const today = '2026-12-12';
@@ -11,14 +11,36 @@ function complete(state: State, id = 'ritual', date = today, minutes?: number) {
 }
 
 describe('daily quest ledger', () => {
-  it('starts at level 1 with zero balances and grants 350 EXP for the default quests', () => {
+  it('starts at level 1 with zero balances and grants 380 EXP for the default quests', () => {
     const state = initialState();
     expect(character(state, today)).toMatchObject({ level: 1, exp: 0, gold: 0 });
-    for (const quest of state.quests) complete(state, quest.id, today, quest.kind !== 'boolean' ? quest.target : undefined);
-    expect(character(state, today)).toMatchObject({ level: 2, exp: 350, within: 50, required: 310, gold: 70 });
+    for (const quest of state.quests) {
+      if (quest.kind === 'checklist') quest.steps?.forEach((_, index) => setQuestStep(state, today, quest.id, index, true, today));
+      else complete(state, quest.id, today, quest.kind !== 'boolean' ? quest.target : undefined);
+    }
+    expect(character(state, today)).toMatchObject({ level: 2, exp: 380, within: 80, required: 310, gold: 76 });
     expect(dayInfo(state, today).percent).toBe(100);
     expect(attributeProgress(character(state, today).stats.INT)).toEqual({ level: 2, within: 50, required: 100 });
     expect(questGold(29)).toBe(5);
+  });
+
+  it('awards The Linguist once only when all three steps are checked', () => {
+    const state = initialState();
+    expect(setQuestStep(state, today, 'linguist', 3, true, today)).toBe(false);
+    expect(state.days[today]).toBeUndefined();
+    setQuestStep(state, today, 'linguist', 0, true, today);
+    setQuestStep(state, today, 'linguist', 1, true, today);
+    expect(character(state, today)).toMatchObject({ exp: 0, gold: 0 });
+    expect(dayInfo(state, today).completed).toHaveLength(0);
+    setQuestStep(state, today, 'linguist', 2, true, today);
+    expect(character(state, today)).toMatchObject({ exp: 30, gold: 6, stats: { WIS: 30 } });
+    expect(setQuestStep(state, today, 'linguist', 2, true, today)).toBe(false);
+    setQuestStep(state, today, 'linguist', 1, false, today);
+    expect(character(state, today)).toMatchObject({ exp: 0, gold: 0 });
+    setQuestStep(state, today, 'linguist', 1, true, today);
+    expect(ledger(state, today)).toMatchObject([{ exp: 30, attribute: 'WIS' }]);
+    state.quests.find(quest => quest.id === 'linguist')!.steps!.push('New objective');
+    expect(dayInfo(state, today).completed).toHaveLength(1);
   });
 
   it('requires explicit confirmation for capped duration and accepts zero minutes', () => {
